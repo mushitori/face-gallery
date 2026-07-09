@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -96,6 +96,19 @@ def update_person(
     if row is None:
         raise HTTPException(status_code=404, detail="Person not found")
     return _row_to_person_out(row)
+
+
+@router.delete("/{person_id}", status_code=204, response_class=Response)
+def delete_person(person_id: int, db: Session = Depends(get_db)) -> Response:
+    row = db.execute(
+        text("SELECT id FROM persons WHERE id = :pid"),
+        {"pid": person_id},
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Person not found")
+    db.execute(text("DELETE FROM persons WHERE id = :pid"), {"pid": person_id})
+    commit_session(db)
+    return Response(status_code=204)
 
 
 @router.get("/{person_id}/photos", response_model=PhotoListResponse)

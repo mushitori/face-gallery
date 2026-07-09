@@ -9,6 +9,7 @@ defineProps<{
 
 const emit = defineEmits<{
   rename: [person: Person]
+  delete: [person: Person]
 }>()
 </script>
 
@@ -21,6 +22,7 @@ const emit = defineEmits<{
       :key="p.id"
       :person="p"
       @rename="emit('rename', $event)"
+      @delete="emit('delete', $event)"
     />
   </div>
 </template>

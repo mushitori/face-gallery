@@ -115,6 +115,52 @@ def test_patch_person_not_found(test_db):
     assert r.status_code == 404
 
 
+def test_delete_person_removes_row_and_unassigns_faces(test_db):
+    lid = _insert_library(test_db)
+    base = np.array([1.0, 0.0, 0.0], dtype=np.float32)
+    _insert_face_cluster(lid, [base])
+
+    session = get_session()
+    try:
+        assert cluster_library_faces(session, lid) == 1
+        person_id = session.execute(
+            text("SELECT id FROM persons WHERE library_id = :lid"),
+            {"lid": lid},
+        ).scalar_one()
+    finally:
+        session.close()
+
+    client = _client()
+    r = client.delete(f"/persons/{person_id}")
+    assert r.status_code == 204
+
+    engine = get_engine()
+    with engine.begin() as conn:
+        person_count = conn.execute(
+            text("SELECT COUNT(*) FROM persons WHERE library_id = :lid"),
+            {"lid": lid},
+        ).scalar_one()
+        unassigned_faces = conn.execute(
+            text(
+                """
+                SELECT COUNT(*) FROM faces f
+                JOIN photos p ON p.id = f.photo_id
+                WHERE p.library_id = :lid AND f.person_id IS NULL
+                """
+            ),
+            {"lid": lid},
+        ).scalar_one()
+    assert person_count == 0
+    assert unassigned_faces == 1
+
+
+def test_delete_person_not_found(test_db):
+    _insert_library(test_db)
+    client = _client()
+    r = client.delete("/persons/99999")
+    assert r.status_code == 404
+
+
 def test_match_clusters_to_persons_maps_ids():
     old_persons = [
         (101, "Alice", np.array([1.0, 0.0, 0.0], dtype=np.float32)),

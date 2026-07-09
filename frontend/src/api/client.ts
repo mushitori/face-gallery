@@ -101,6 +101,8 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+  deletePerson: (personId: number) =>
+    request<void>(`/persons/${personId}`, { method: 'DELETE' }),
   personPhotos: (personId: number, page = 1, pageSize = 60) =>
     request<PhotoListResponse>(
       `/persons/${personId}/photos?page=${page}&page_size=${pageSize}`,

@@ -10,6 +10,7 @@ defineProps<{
 
 const emit = defineEmits<{
   rename: [person: Person]
+  delete: [person: Person]
 }>()
 </script>
 
@@ -29,21 +30,39 @@ const emit = defineEmits<{
         <span class="count">{{ person.photo_count }} photos</span>
       </div>
     </RouterLink>
-    <button
-      type="button"
-      class="edit-btn"
-      aria-label="Rename person"
-      @click="emit('rename', person)"
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17.5 4.5a2.1 2.1 0 0 0-3 0L4 15v5z"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </button>
+    <div class="actions">
+      <button
+        type="button"
+        class="action-btn"
+        aria-label="Rename person"
+        @click="emit('rename', person)"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17.5 4.5a2.1 2.1 0 0 0-3 0L4 15v5z"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="action-btn action-btn--danger"
+        aria-label="Delete person"
+        @click="emit('delete', person)"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7h12z"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </div>
   </div>
 </template>
 
@@ -86,10 +105,20 @@ img {
   font-size: 0.8rem;
   color: var(--muted);
 }
-.edit-btn {
+.actions {
   position: absolute;
   top: 0.45rem;
   right: 0.45rem;
+  display: flex;
+  gap: 0.35rem;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.card-wrap:hover .actions,
+.actions:focus-within {
+  opacity: 1;
+}
+.action-btn {
   width: 1.75rem;
   height: 1.75rem;
   display: grid;
@@ -99,15 +128,13 @@ img {
   background: rgba(8, 10, 16, 0.75);
   color: var(--text);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s, border-color 0.15s;
 }
-.card-wrap:hover .edit-btn,
-.edit-btn:focus-visible {
-  opacity: 1;
-}
-.edit-btn:hover {
+.action-btn:hover {
   border-color: var(--accent-teal);
   color: var(--accent-teal);
+}
+.action-btn--danger:hover {
+  border-color: #c94a4a;
+  color: #f07178;
 }
 </style>

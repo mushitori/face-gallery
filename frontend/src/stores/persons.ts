@@ -37,5 +37,11 @@ export const usePersonsStore = defineStore('persons', () => {
     return updated
   }
 
-  return { items, loading, error, fetchPersons, updateDisplayName, patchPersonInItems }
+  async function deletePerson(personId: number) {
+    error.value = null
+    await api.deletePerson(personId)
+    items.value = items.value.filter((p) => p.id !== personId)
+  }
+
+  return { items, loading, error, fetchPersons, updateDisplayName, deletePerson, patchPersonInItems }
 })
