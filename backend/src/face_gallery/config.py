@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     dbscan_eps: float = 0.45
     # 1 = keep every face as at least its own person (no one-off faces dropped as noise)
     dbscan_min_samples: int = 1
+    person_name_match_min_similarity: float = 0.85
     embedding_version: str = "buffalo_l_v1"
 
     cors_origins: list[str] = [

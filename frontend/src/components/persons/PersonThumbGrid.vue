@@ -6,13 +6,22 @@ defineProps<{
   persons: Person[]
   loading?: boolean
 }>()
+
+const emit = defineEmits<{
+  rename: [person: Person]
+}>()
 </script>
 
 <template>
   <div v-if="loading" class="loading">Loading people…</div>
   <div v-else-if="!persons.length" class="empty">No persons yet. Run a scan first.</div>
   <div v-else class="grid">
-    <PersonThumbCard v-for="p in persons" :key="p.id" :person="p" />
+    <PersonThumbCard
+      v-for="p in persons"
+      :key="p.id"
+      :person="p"
+      @rename="emit('rename', $event)"
+    />
   </div>
 </template>
 

@@ -213,20 +213,6 @@ Run the `.msi` on any Windows PC to install Face Gallery. The installed app does
 - **Face models** — On first launch, the bundled API downloads InsightFace `buffalo_l` to `%LOCALAPPDATA%\FaceGallery\models\buffalo_l\` (network required once). See [Offline models](#offline-models) for fully offline setup.
 - **User data** — Database and thumbnails live in `%LOCALAPPDATA%\FaceGallery\`.
 
-### 9. Optional: custom app icon
-
-If you change the icon, regenerate platform assets and force a clean Rust rebuild before step 6:
-
-```powershell
-pnpm exec tauri icon path\to\your-icon.png
-cd src-tauri
-cargo clean
-cd ..
-pnpm tauri:build
-```
-
-Also replace `frontend/public/favicon.svg` if you want the dev UI tab icon to match.
-
 ### Build troubleshooting
 
 | Problem | What to do |

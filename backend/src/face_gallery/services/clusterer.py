@@ -7,7 +7,29 @@ from sqlalchemy.orm import Session
 
 from face_gallery.config import get_settings
 from face_gallery.db.connection import commit_session
+from face_gallery.services.person_name_matching import match_display_names
 from face_gallery.services.thumbnail import blob_to_embedding
+
+
+def _snapshot_named_persons(session: Session, library_id: int) -> tuple[list[str], np.ndarray]:
+    rows = session.execute(
+        text(
+            """
+            SELECT display_name, centroid
+            FROM persons
+            WHERE library_id = :lid
+              AND display_name IS NOT NULL
+              AND trim(display_name) != ''
+              AND centroid IS NOT NULL
+            """
+        ),
+        {"lid": library_id},
+    ).fetchall()
+    if not rows:
+        return [], np.empty((0, 0), dtype=np.float32)
+    names = [r[0] for r in rows]
+    centroids = np.stack([blob_to_embedding(r[1]) for r in rows])
+    return names, centroids
 
 
 def cluster_library_faces(session: Session, library_id: int) -> int:
@@ -44,6 +66,8 @@ def cluster_library_faces(session: Session, library_id: int) -> int:
     )
     labels = clustering.fit_predict(embs)
 
+    old_names, old_centroids = _snapshot_named_persons(session, library_id)
+
     session.execute(
         text("DELETE FROM photo_persons WHERE person_id IN (SELECT id FROM persons WHERE library_id = :lid)"),
         {"lid": library_id},
@@ -59,6 +83,8 @@ def cluster_library_faces(session: Session, library_id: int) -> int:
 
     unique_labels = sorted({int(l) for l in labels if int(l) >= 0})
     person_count = 0
+    new_person_ids: list[int] = []
+    new_centroids: list[np.ndarray] = []
     for label in unique_labels:
         mask = labels == label
         cluster_ids = [ids[i] for i in range(len(ids)) if mask[i]]
@@ -84,6 +110,8 @@ def cluster_library_faces(session: Session, library_id: int) -> int:
         )
         person_id = session.execute(text("SELECT last_insert_rowid()")).scalar_one()
         person_count += 1
+        new_person_ids.append(person_id)
+        new_centroids.append(centroid)
 
         for fid in cluster_ids:
             session.execute(
@@ -102,6 +130,22 @@ def cluster_library_faces(session: Session, library_id: int) -> int:
             {"pid": person_id},
         )
         commit_session(session)
+
+    if old_names and new_centroids:
+        new_centroid_matrix = np.stack(new_centroids)
+        name_by_new_idx = match_display_names(
+            old_names,
+            old_centroids,
+            new_centroid_matrix,
+            settings.person_name_match_min_similarity,
+        )
+        for new_idx, display_name in name_by_new_idx.items():
+            session.execute(
+                text("UPDATE persons SET display_name = :name WHERE id = :pid"),
+                {"name": display_name, "pid": new_person_ids[new_idx]},
+            )
+        if name_by_new_idx:
+            commit_session(session)
 
     session.execute(
         text(

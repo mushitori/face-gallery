@@ -1,12 +1,38 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from face_gallery.api.deps import get_db
-from face_gallery.models.person import PersonListResponse, PersonOut
+from face_gallery.db.connection import commit_session
+from face_gallery.models.person import PersonListResponse, PersonOut, PersonUpdate
 from face_gallery.models.photo import PhotoListResponse, PhotoOut
 
 router = APIRouter(prefix="/persons", tags=["persons"])
+
+_PERSON_SELECT = """
+    SELECT p.id, p.library_id, p.display_name, p.face_count, p.representative_face_id,
+           (SELECT COUNT(*) FROM photo_persons pp WHERE pp.person_id = p.id) AS photo_count
+    FROM persons p
+    WHERE p.id = :pid
+"""
+
+
+def _normalize_display_name(display_name: str | None) -> str | None:
+    if display_name is None:
+        return None
+    trimmed = display_name.strip()
+    return trimmed if trimmed else None
+
+
+def _row_to_person_out(row) -> PersonOut:
+    return PersonOut(
+        id=row[0],
+        library_id=row[1],
+        display_name=row[2],
+        face_count=row[3],
+        photo_count=row[5],
+        representative_face_id=row[4],
+    )
 
 
 @router.get("", response_model=PersonListResponse)
@@ -50,6 +76,26 @@ def list_persons(
         for r in rows
     ]
     return PersonListResponse(items=items, library_id=library_id)
+
+
+@router.patch("/{person_id}", response_model=PersonOut)
+def update_person(
+    person_id: int,
+    body: PersonUpdate,
+    db: Session = Depends(get_db),
+) -> PersonOut:
+    name = _normalize_display_name(body.display_name)
+    result = db.execute(
+        text("UPDATE persons SET display_name = :name WHERE id = :pid"),
+        {"name": name, "pid": person_id},
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Person not found")
+    commit_session(db)
+    row = db.execute(text(_PERSON_SELECT), {"pid": person_id}).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Person not found")
+    return _row_to_person_out(row)
 
 
 @router.get("/{person_id}/photos", response_model=PhotoListResponse)

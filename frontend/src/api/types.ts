@@ -42,6 +42,10 @@ export interface PersonListResponse {
   library_id: number | null
 }
 
+export interface PersonUpdate {
+  display_name: string | null
+}
+
 export interface Photo {
   id: number
   library_id: number

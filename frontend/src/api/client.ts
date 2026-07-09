@@ -2,7 +2,9 @@ import type {
   Job,
   JobsDashboard,
   Library,
+  Person,
   PersonListResponse,
+  PersonUpdate,
   PhotoListResponse,
 } from './types'
 
@@ -94,6 +96,11 @@ export const api = {
     const q = libraryId != null ? `?library_id=${libraryId}` : ''
     return request<PersonListResponse>(`/persons${q}`)
   },
+  updatePerson: (personId: number, body: PersonUpdate) =>
+    request<Person>(`/persons/${personId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
   personPhotos: (personId: number, page = 1, pageSize = 60) =>
     request<PhotoListResponse>(
       `/persons/${personId}/photos?page=${page}&page_size=${pageSize}`,

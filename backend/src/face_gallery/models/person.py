@@ -13,3 +13,7 @@ class PersonOut(BaseModel):
 class PersonListResponse(BaseModel):
     items: list[PersonOut]
     library_id: int | None = None
+
+
+class PersonUpdate(BaseModel):
+    display_name: str | None = None

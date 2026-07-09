@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api/client'
 import type { Person } from '../api/types'
+import { normalizeDisplayNameInput } from '../utils/personDisplayName'
 
 export const usePersonsStore = defineStore('persons', () => {
   const items = ref<Person[]>([])
@@ -21,5 +22,20 @@ export const usePersonsStore = defineStore('persons', () => {
     }
   }
 
-  return { items, loading, error, fetchPersons }
+  function patchPersonInItems(updated: Person) {
+    const idx = items.value.findIndex((p) => p.id === updated.id)
+    if (idx !== -1) {
+      items.value[idx] = updated
+    }
+  }
+
+  async function updateDisplayName(personId: number, displayName: string) {
+    error.value = null
+    const normalized = normalizeDisplayNameInput(displayName)
+    const updated = await api.updatePerson(personId, { display_name: normalized })
+    patchPersonInItems(updated)
+    return updated
+  }
+
+  return { items, loading, error, fetchPersons, updateDisplayName, patchPersonInItems }
 })

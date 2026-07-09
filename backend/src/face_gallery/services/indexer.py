@@ -81,6 +81,20 @@ def _upsert_photo_row(
     return int(session.execute(text("SELECT last_insert_rowid()")).scalar_one())
 
 
+def _prune_removed_photos(session: Session, library_id: int, disk_paths: set[str]) -> int:
+    """Remove DB photo rows whose files no longer exist on disk."""
+    rows = session.execute(
+        text("SELECT id, path FROM photos WHERE library_id = :lid"),
+        {"lid": library_id},
+    ).fetchall()
+    orphan_ids = [int(r[0]) for r in rows if r[1] not in disk_paths]
+    for pid in orphan_ids:
+        session.execute(text("DELETE FROM photos WHERE id = :pid"), {"pid": pid})
+    if orphan_ids:
+        commit_session(session)
+    return len(orphan_ids)
+
+
 def index_library(
     session: Session,
     library_id: int,
@@ -94,6 +108,7 @@ def index_library(
     root_path = root_path.resolve()
     files = iter_image_files(root_path)
     total = len(files)
+    disk_paths = {_rel_path(root_path, file_path) for file_path in files}
     processed_faces = 0
     files_skipped = 0
     files_indexed = 0
@@ -196,6 +211,10 @@ def index_library(
         ):
             on_progress((idx + 1) / total * 0.85, f"Indexed {rel} ({len(faces)} faces)")
             last_progress_ts = time.monotonic()
+
+    pruned = _prune_removed_photos(session, library_id, disk_paths)
+    if pruned and on_progress:
+        on_progress(min(0.85, 0.84), f"Removed {pruned} deleted file(s) from library")
 
     session.execute(
         text("UPDATE libraries SET last_scan_at = datetime('now') WHERE id = :lid"),
