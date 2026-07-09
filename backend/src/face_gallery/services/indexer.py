@@ -150,7 +150,7 @@ def index_library(
         commit_session(session)
 
         try:
-            faces, w, h = detect_faces(file_path)
+            faces, w, h, original_bgr = detect_faces(file_path)
         except Exception as exc:  # noqa: BLE001
             import logging
 
@@ -168,7 +168,11 @@ def index_library(
             continue
 
         for fi, face in enumerate(faces):
-            thumb = face_thumbnail_bytes(file_path, face)
+            thumb = (
+                face_thumbnail_bytes(original_bgr, face)
+                if original_bgr is not None
+                else b""
+            )
             session.execute(
                 text(
                     """

@@ -204,6 +204,7 @@ def test_force_rescan_preserves_person_name(test_db, monkeypatch):
                 ],
                 100,
                 100,
+                np.zeros((100, 100, 3), dtype=np.uint8),
             ),
         )
         index_library(session, lid, test_db, force=True)

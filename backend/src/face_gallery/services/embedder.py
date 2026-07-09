@@ -51,13 +51,20 @@ def _get_embedding(face: object) -> np.ndarray | None:
     return emb
 
 
-def detect_faces(image_path: Path) -> tuple[list[DetectedFace], int, int]:
+def detect_faces(
+    image_path: Path,
+) -> tuple[list[DetectedFace], int, int, np.ndarray | None]:
+    """Detect faces and return (faces, width, height, original_bgr).
+
+    ``original_bgr`` is the full-resolution image used for thumbnail crops so
+    callers can avoid a second disk read. Detection itself runs on a resized copy.
+    """
     settings = get_settings()
-    img = cv2.imread(str(image_path))
-    if img is None:
-        return [], 0, 0
-    h0, w0 = img.shape[:2]
-    img = _resize_long_edge(img, settings.scan_resize_long_edge)
+    original = cv2.imread(str(image_path))
+    if original is None:
+        return [], 0, 0, None
+    h0, w0 = original.shape[:2]
+    img = _resize_long_edge(original, settings.scan_resize_long_edge)
     rh, rw = img.shape[:2]
     # Detection runs on the resized image; map bbox back to original-image coords
     # so it matches the stored width/height and the full-res thumbnail crop.
@@ -83,4 +90,4 @@ def detect_faces(image_path: Path) -> tuple[list[DetectedFace], int, int]:
                 embedding=emb,
             )
         )
-    return out, w0, h0
+    return out, w0, h0, original

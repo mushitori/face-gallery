@@ -83,7 +83,7 @@ def _run_test_detect(image_arg: str) -> int:
     ensure_models()
     path = Path(image_arg)
     try:
-        faces, w, h = detect_faces(path)
+        faces, w, h, _img = detect_faces(path)
         print(f"OK faces={len(faces)} size={w}x{h}")
         return 0
     except Exception as exc:

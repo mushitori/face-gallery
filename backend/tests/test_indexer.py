@@ -55,7 +55,7 @@ def test_index_library_prunes_deleted_files(test_db, monkeypatch):
     try:
         monkeypatch.setattr(
             "face_gallery.services.indexer.detect_faces",
-            lambda _path: ([], 0, 0),
+            lambda _path: ([], 0, 0, None),
         )
         total, *_rest = index_library(session, lid, test_db, force=True)
     finally:

@@ -22,9 +22,9 @@ def _crop_face_bgr(img: np.ndarray, face: DetectedFace, padding: float = 0.15) -
     return img[y1:y2, x1:x2]
 
 
-def face_thumbnail_bytes(image_path: Path, face: DetectedFace, size: int = 160) -> bytes:
-    img = cv2.imread(str(image_path))
-    if img is None:
+def face_thumbnail_bytes(img: np.ndarray, face: DetectedFace, size: int = 160) -> bytes:
+    """Encode a face crop from an already-decoded BGR image (avoids re-reading disk)."""
+    if img is None or img.size == 0:
         return b""
     crop = _crop_face_bgr(img, face)
     if crop.size == 0:
