@@ -17,3 +17,8 @@ class PersonListResponse(BaseModel):
 
 class PersonUpdate(BaseModel):
     display_name: str | None = None
+
+
+class PersonMergeRequest(BaseModel):
+    source_person_id: int
+    target_person_id: int

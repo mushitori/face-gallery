@@ -11,6 +11,7 @@ defineProps<{
 const emit = defineEmits<{
   rename: [person: Person]
   delete: [person: Person]
+  merge: [person: Person]
 }>()
 </script>
 
@@ -42,6 +43,22 @@ const emit = defineEmits<{
             d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17.5 4.5a2.1 2.1 0 0 0-3 0L4 15v5z"
             stroke="currentColor"
             stroke-width="2"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="action-btn"
+        aria-label="Merge person"
+        @click="emit('merge', person)"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M7 7h4v4H7V7zm6 0h4v4h-4V7zM9 15h6M12 11v8"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
             stroke-linejoin="round"
           />
         </svg>

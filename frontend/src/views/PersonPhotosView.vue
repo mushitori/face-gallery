@@ -3,6 +3,7 @@ import { computed, onMounted, shallowRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AppShell from '../components/layout/AppShell.vue'
 import PersonDeleteDialog from '../components/persons/PersonDeleteDialog.vue'
+import PersonMergeDialog from '../components/persons/PersonMergeDialog.vue'
 import PersonRenameDialog from '../components/persons/PersonRenameDialog.vue'
 import PhotoVirtualGrid from '../components/photos/PhotoVirtualGrid.vue'
 import { api } from '../api/client'
@@ -16,10 +17,12 @@ const router = useRouter()
 const personsStore = usePersonsStore()
 const libraryStore = useLibraryStore()
 const person = shallowRef<Person | null>(null)
+const libraryPersons = shallowRef<Person[]>([])
 const rootPath = shallowRef<string | undefined>()
 const photoTotal = shallowRef(0)
 const renameOpen = shallowRef(false)
 const deleteOpen = shallowRef(false)
+const mergeOpen = shallowRef(false)
 
 const peopleLink = computed(() =>
   person.value
@@ -36,6 +39,8 @@ onMounted(async () => {
   const res = await api.listPersons()
   person.value = res.items.find((p) => p.id === id) ?? null
   if (person.value) {
+    const libRes = await api.listPersons(person.value.library_id)
+    libraryPersons.value = libRes.items
     const libs = await api.listLibraries()
     rootPath.value = libs.find((l) => l.id === person.value!.library_id)?.root_path
   }
@@ -55,6 +60,12 @@ async function onDeleted() {
   } else {
     await router.push({ name: 'home' })
   }
+}
+
+async function onMerged(updated: Person) {
+  mergeOpen.value = false
+  await libraryStore.fetchLibraries()
+  await router.push({ name: 'person-photos', params: { personId: String(updated.id) } })
 }
 </script>
 
@@ -80,6 +91,22 @@ async function onDeleted() {
                 d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L17.5 4.5a2.1 2.1 0 0 0-3 0L4 15v5z"
                 stroke="currentColor"
                 stroke-width="2"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Merge person"
+            @click="mergeOpen = true"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M7 7h4v4H7V7zm6 0h4v4h-4V7zM9 15h6M12 11v8"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
                 stroke-linejoin="round"
               />
             </svg>
@@ -125,6 +152,14 @@ async function onDeleted() {
       :open="deleteOpen"
       @close="deleteOpen = false"
       @deleted="onDeleted"
+    />
+    <PersonMergeDialog
+      v-if="person"
+      :source-person="person"
+      :persons="libraryPersons"
+      :open="mergeOpen"
+      @close="mergeOpen = false"
+      @merged="onMerged"
     />
   </AppShell>
 </template>

@@ -46,6 +46,11 @@ export interface PersonUpdate {
   display_name: string | null
 }
 
+export interface PersonMergeRequest {
+  source_person_id: number
+  target_person_id: number
+}
+
 export interface Photo {
   id: number
   library_id: number

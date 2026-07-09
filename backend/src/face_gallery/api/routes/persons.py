@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from face_gallery.api.deps import get_db
 from face_gallery.db.connection import commit_session
-from face_gallery.models.person import PersonListResponse, PersonOut, PersonUpdate
+from face_gallery.models.person import PersonListResponse, PersonMergeRequest, PersonOut, PersonUpdate
 from face_gallery.models.photo import PhotoListResponse, PhotoOut
+from face_gallery.services.person_merge import merge_persons
 
 router = APIRouter(prefix="/persons", tags=["persons"])
 
@@ -76,6 +77,23 @@ def list_persons(
         for r in rows
     ]
     return PersonListResponse(items=items, library_id=library_id)
+
+
+@router.post("/merge", response_model=PersonOut)
+def merge_persons_route(
+    body: PersonMergeRequest,
+    db: Session = Depends(get_db),
+) -> PersonOut:
+    try:
+        merge_persons(db, body.source_person_id, body.target_person_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    row = db.execute(text(_PERSON_SELECT), {"pid": body.target_person_id}).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Person not found")
+    return _row_to_person_out(row)
 
 
 @router.patch("/{person_id}", response_model=PersonOut)

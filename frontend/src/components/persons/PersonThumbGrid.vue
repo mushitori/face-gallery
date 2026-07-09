@@ -10,6 +10,7 @@ defineProps<{
 const emit = defineEmits<{
   rename: [person: Person]
   delete: [person: Person]
+  merge: [person: Person]
 }>()
 </script>
 
@@ -23,6 +24,7 @@ const emit = defineEmits<{
       :person="p"
       @rename="emit('rename', $event)"
       @delete="emit('delete', $event)"
+      @merge="emit('merge', $event)"
     />
   </div>
 </template>

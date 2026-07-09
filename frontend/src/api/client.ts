@@ -4,6 +4,7 @@ import type {
   Library,
   Person,
   PersonListResponse,
+  PersonMergeRequest,
   PersonUpdate,
   PhotoListResponse,
 } from './types'
@@ -103,6 +104,11 @@ export const api = {
     }),
   deletePerson: (personId: number) =>
     request<void>(`/persons/${personId}`, { method: 'DELETE' }),
+  mergePersons: (body: PersonMergeRequest) =>
+    request<Person>('/persons/merge', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   personPhotos: (personId: number, page = 1, pageSize = 60) =>
     request<PhotoListResponse>(
       `/persons/${personId}/photos?page=${page}&page_size=${pageSize}`,

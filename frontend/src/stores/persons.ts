@@ -43,5 +43,26 @@ export const usePersonsStore = defineStore('persons', () => {
     items.value = items.value.filter((p) => p.id !== personId)
   }
 
-  return { items, loading, error, fetchPersons, updateDisplayName, deletePerson, patchPersonInItems }
+  async function mergePersons(sourcePersonId: number, targetPersonId: number) {
+    error.value = null
+    const updated = await api.mergePersons({
+      source_person_id: sourcePersonId,
+      target_person_id: targetPersonId,
+    })
+    items.value = items.value
+      .filter((p) => p.id !== sourcePersonId)
+      .map((p) => (p.id === targetPersonId ? updated : p))
+    return updated
+  }
+
+  return {
+    items,
+    loading,
+    error,
+    fetchPersons,
+    updateDisplayName,
+    deletePerson,
+    mergePersons,
+    patchPersonInItems,
+  }
 })
