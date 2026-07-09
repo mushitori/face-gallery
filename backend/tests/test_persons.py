@@ -8,7 +8,7 @@ from face_gallery.config import get_settings
 from face_gallery.db.connection import commit_session, get_engine, get_session, init_db
 from face_gallery.main import create_app
 from face_gallery.services.clusterer import cluster_library_faces
-from face_gallery.services.person_name_matching import match_display_names
+from face_gallery.services.person_name_matching import match_clusters_to_persons
 from face_gallery.services.thumbnail import embedding_to_blob
 
 
@@ -115,30 +115,25 @@ def test_patch_person_not_found(test_db):
     assert r.status_code == 404
 
 
-def test_match_display_names_greedy_one_to_one():
-    old_names = ["Alice", "Bob"]
-    old_centroids = np.array(
-        [
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-        ],
-        dtype=np.float32,
-    )
+def test_match_clusters_to_persons_maps_ids():
+    old_persons = [
+        (101, "Alice", np.array([1.0, 0.0, 0.0], dtype=np.float32)),
+        (102, "Bob", np.array([0.0, 1.0, 0.0], dtype=np.float32)),
+    ]
+    old_centroids = np.stack([p[2] for p in old_persons])
     new_centroids = np.array(
         [
             [0.99, 0.1, 0.0],
             [0.1, 0.99, 0.0],
-            [0.0, 0.0, 1.0],
         ],
         dtype=np.float32,
     )
     for row in (old_centroids, new_centroids):
         row /= np.linalg.norm(row, axis=1, keepdims=True)
 
-    matched = match_display_names(old_names, old_centroids, new_centroids, 0.85)
-    assert matched[0] == "Alice"
-    assert matched[1] == "Bob"
-    assert 2 not in matched
+    matched = match_clusters_to_persons(old_persons, new_centroids, 0.85)
+    assert matched[0] == 101
+    assert matched[1] == 102
 
 
 def test_clusterer_preserves_display_name_on_rescan(test_db):
@@ -162,11 +157,13 @@ def test_clusterer_preserves_display_name_on_rescan(test_db):
         commit_session(session)
 
         assert cluster_library_faces(session, lid) == 1
-        name = session.execute(
-            text("SELECT display_name FROM persons WHERE library_id = :lid"),
+        row = session.execute(
+            text("SELECT id, display_name FROM persons WHERE library_id = :lid"),
             {"lid": lid},
-        ).scalar_one()
+        ).fetchone()
     finally:
         session.close()
 
-    assert name == "Alice"
+    assert row is not None
+    assert row[0] == person_id
+    assert row[1] == "Alice"

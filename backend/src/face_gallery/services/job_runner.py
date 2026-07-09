@@ -4,7 +4,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from face_gallery.db.connection import commit_session, get_engine, get_session
+from face_gallery.db.connection import get_engine, get_session
 from face_gallery.db.retry import run_with_retry
 from face_gallery.services.clusterer import cluster_library_faces
 from face_gallery.services.indexer import JobPaused, index_library
@@ -71,25 +71,6 @@ def _apply_pause(job_id: int, progress: float) -> None:
     _clear_pause_requested(job_id)
 
 
-def _clear_library_clusters(session, library_id: int) -> None:
-    session.execute(
-        text(
-            "DELETE FROM photo_persons WHERE person_id IN "
-            "(SELECT id FROM persons WHERE library_id = :lid)"
-        ),
-        {"lid": library_id},
-    )
-    session.execute(text("DELETE FROM persons WHERE library_id = :lid"), {"lid": library_id})
-    session.execute(
-        text(
-            "UPDATE faces SET person_id = NULL WHERE photo_id IN "
-            "(SELECT id FROM photos WHERE library_id = :lid)"
-        ),
-        {"lid": library_id},
-    )
-    commit_session(session)
-
-
 def _run_scan(job_id: int, library_id: int, root_path: str, *, force: bool = False) -> None:
     last_progress = 0.05
     try:
@@ -104,8 +85,7 @@ def _run_scan(job_id: int, library_id: int, root_path: str, *, force: bool = Fal
         session = get_session()
         try:
             if force:
-                _update_job(job_id, "indexing", 0.04, "Clearing old person clusters…")
-                _clear_library_clusters(session, library_id)
+                _update_job(job_id, "indexing", 0.04, "Re-processing all images…")
             _update_job(job_id, "indexing", 0.05, "Scanning images…")
             last_progress = 0.05
             total, _faces_new, skipped, indexed = index_library(
