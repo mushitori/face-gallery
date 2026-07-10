@@ -238,6 +238,7 @@ Run the `.msi` on any Windows PC to install Face Gallery. The installed app does
 - `POST /libraries/{id}/scan` only enqueues; returns **409** if that library already has a job in `queued`, `indexing`, or `clustering`.
 - On API startup, jobs stuck in `indexing`/`clustering` are reset to `queued` and picked up again.
 - UI: **Home** (libraries + scan actions), **Scans** (`/scans`) for active job, pending queue, and history.
+- Face detection uses **CUDA 12** via `onnxruntime-gpu` 1.26.x when `CUDAExecutionProvider` loads; otherwise it falls back to **CPU**. CUDA/cuDNN DLLs come from pip wheels and are put on the **process PATH at runtime** (no system PATH / toolkit setup for end users). Startup logs show which provider is active.
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|

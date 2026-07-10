@@ -38,6 +38,7 @@ uv run pyinstaller `
   --hidden-import=face_gallery.config `
   --hidden-import=face_gallery.ml.model_setup `
   --hidden-import=face_gallery.ml.insightface_app `
+  --hidden-import=face_gallery.ml.nvidia_dll_path `
   --hidden-import=uvicorn.logging `
   --hidden-import=uvicorn.loops `
   --hidden-import=uvicorn.loops.auto `
@@ -50,8 +51,12 @@ uv run pyinstaller `
   --hidden-import=uvicorn.lifespan.on `
   --collect-all insightface `
   --collect-all onnxruntime `
+  --collect-all nvidia `
   $Entry
 
+# NVIDIA CUDA/cuDNN pip wheels are large; bundling them lets the shipped sidecar
+# use GPU without users installing the CUDA toolkit or editing system PATH.
+# ensure_nvidia_dll_search_path() prepends nvidia/*/bin to the process PATH at runtime.
 $TargetName = "api-x86_64-pc-windows-msvc.exe"
 $SourceExe = Join-Path $DistDir "api.exe"
 if (-not (Test-Path $SourceExe)) {
