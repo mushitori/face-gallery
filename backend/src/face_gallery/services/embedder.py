@@ -20,6 +20,16 @@ class DetectedFace:
     embedding: np.ndarray
 
 
+@dataclass
+class PreparedImage:
+    path: Path
+    original_bgr: np.ndarray | None
+    resized_bgr: np.ndarray | None
+    width: int
+    height: int
+    error: str | None = None
+
+
 def _resize_long_edge(img: np.ndarray, long_edge: int) -> np.ndarray:
     h, w = img.shape[:2]
     m = max(h, w)
@@ -51,24 +61,47 @@ def _get_embedding(face: object) -> np.ndarray | None:
     return emb
 
 
-def detect_faces(
-    image_path: Path,
-) -> tuple[list[DetectedFace], int, int, np.ndarray | None]:
-    """Detect faces and return (faces, width, height, original_bgr).
+def prepare_image(path: Path, long_edge: int) -> PreparedImage:
+    """Decode and resize an image for detection. Never raises — errors go in ``error``."""
+    try:
+        original = cv2.imread(str(path))
+        if original is None:
+            return PreparedImage(
+                path=path,
+                original_bgr=None,
+                resized_bgr=None,
+                width=0,
+                height=0,
+                error="unreadable",
+            )
+        h0, w0 = original.shape[:2]
+        resized = _resize_long_edge(original, long_edge)
+        return PreparedImage(
+            path=path,
+            original_bgr=original,
+            resized_bgr=resized,
+            width=w0,
+            height=h0,
+            error=None,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return PreparedImage(
+            path=path,
+            original_bgr=None,
+            resized_bgr=None,
+            width=0,
+            height=0,
+            error=str(exc) or type(exc).__name__,
+        )
 
-    ``original_bgr`` is the full-resolution image used for thumbnail crops so
-    callers can avoid a second disk read. Detection itself runs on a resized copy.
-    """
-    settings = get_settings()
-    original = cv2.imread(str(image_path))
-    if original is None:
-        return [], 0, 0, None
-    h0, w0 = original.shape[:2]
-    img = _resize_long_edge(original, settings.scan_resize_long_edge)
+
+def infer_faces(prepared: PreparedImage) -> list[DetectedFace]:
+    """Run InsightFace on a prepared image. Maps bboxes back to original coords."""
+    if prepared.error or prepared.resized_bgr is None:
+        return []
+    img = prepared.resized_bgr
     rh, rw = img.shape[:2]
-    # Detection runs on the resized image; map bbox back to original-image coords
-    # so it matches the stored width/height and the full-res thumbnail crop.
-    inv_scale = w0 / rw if rw else 1.0
+    inv_scale = prepared.width / rw if rw else 1.0
     faces = get_face_app().get(img)
     out: list[DetectedFace] = []
     for f in faces:
@@ -90,4 +123,20 @@ def detect_faces(
                 embedding=emb,
             )
         )
-    return out, w0, h0, original
+    return out
+
+
+def detect_faces(
+    image_path: Path,
+) -> tuple[list[DetectedFace], int, int, np.ndarray | None]:
+    """Detect faces and return (faces, width, height, original_bgr).
+
+    ``original_bgr`` is the full-resolution image used for thumbnail crops so
+    callers can avoid a second disk read. Detection itself runs on a resized copy.
+    """
+    settings = get_settings()
+    prepared = prepare_image(image_path, settings.scan_resize_long_edge)
+    if prepared.error or prepared.original_bgr is None:
+        return [], 0, 0, None
+    faces = infer_faces(prepared)
+    return faces, prepared.width, prepared.height, prepared.original_bgr

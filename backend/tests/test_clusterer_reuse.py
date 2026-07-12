@@ -5,7 +5,7 @@ from sqlalchemy import text
 from face_gallery.config import get_settings
 from face_gallery.db.connection import commit_session, get_engine, get_session, init_db
 from face_gallery.services.clusterer import cluster_library_faces
-from face_gallery.services.embedder import DetectedFace
+from face_gallery.services.embedder import DetectedFace, PreparedImage
 from face_gallery.services.indexer import index_library
 from face_gallery.services.person_name_matching import match_clusters_to_persons
 from face_gallery.services.thumbnail import embedding_to_blob
@@ -190,22 +190,28 @@ def test_force_rescan_preserves_person_name(test_db, monkeypatch):
         commit_session(session)
 
         monkeypatch.setattr(
-            "face_gallery.services.indexer.detect_faces",
-            lambda _path: (
-                [
-                    DetectedFace(
-                        0.0,
-                        0.0,
-                        1.0,
-                        1.0,
-                        0.99,
-                        np.array([1.0, 0.0, 0.0], dtype=np.float32),
-                    )
-                ],
-                100,
-                100,
-                np.zeros((100, 100, 3), dtype=np.uint8),
+            "face_gallery.services.scan_pipeline.prepare_image",
+            lambda path, long_edge: PreparedImage(
+                path=path,
+                original_bgr=np.zeros((100, 100, 3), dtype=np.uint8),
+                resized_bgr=np.zeros((100, 100, 3), dtype=np.uint8),
+                width=100,
+                height=100,
+                error=None,
             ),
+        )
+        monkeypatch.setattr(
+            "face_gallery.services.scan_pipeline.infer_faces",
+            lambda _prepared: [
+                DetectedFace(
+                    0.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    0.99,
+                    np.array([1.0, 0.0, 0.0], dtype=np.float32),
+                )
+            ],
         )
         index_library(session, lid, test_db, force=True)
         assert cluster_library_faces(session, lid) == 1
