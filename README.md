@@ -29,9 +29,22 @@ Built with **Vue 3 + Tauri v2** (UI), **FastAPI + SQLite** (local API and index)
 
 The easiest way to use Face Gallery is to install the Windows app from the latest release — no Python, Node, or Rust setup required.
 
-1. **Download the installer** from the [latest release](https://github.com/mushitori/face-gallery/releases/latest) (`Face.Gallery_*_x64_en-US.msi`).
-2. **Run the MSI** and follow the setup wizard.
+Face Gallery ships **two installers**. Pick one:
+
+| Installer | When to use |
+|-----------|-------------|
+| `FaceGallery-*-x64-cpu-setup.exe` | Works on any Windows PC. Face detection runs on the CPU. |
+| `FaceGallery-*-x64-cuda-setup.exe` | For PCs with an **NVIDIA GPU** and a recent driver. Face detection uses **CUDA** acceleration (much faster scans on large libraries). |
+
+1. **Download** the installer you want from the [latest release](https://github.com/mushitori/face-gallery/releases/latest).
+2. **Run the setup `.exe`** and follow the wizard.
 3. **Launch Face Gallery** from the Start menu.
+
+**Which should I choose?**
+
+- Prefer **CUDA** if you have an NVIDIA GPU — scanning and face detection are significantly faster.
+- Prefer **CPU** if you don’t have an NVIDIA GPU, or you want the smaller/simpler install.
+- The CUDA build still falls back to CPU automatically if a compatible GPU isn’t available at runtime.
 
 **First launch**
 
@@ -42,6 +55,7 @@ The easiest way to use Face Gallery is to install the Windows app from the lates
 
 - Windows 10 or 11 (64-bit)
 - [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (often already installed on Windows 11)
+- For the **CUDA** installer: a recent NVIDIA driver (Game Ready or Studio). No separate CUDA Toolkit install is required.
 
 To build from source or run in development mode, see [Development](#development) below.
 
@@ -49,7 +63,7 @@ To build from source or run in development mode, see [Development](#development)
 ## Features
 
 - **Local photo libraries** — add one or more folders; photos are referenced by path, not copied into the app
-- **On-device face detection** — InsightFace `buffalo_l` finds faces and computes embeddings without cloud calls
+- **On-device face detection** — InsightFace `buffalo_l` finds faces and computes embeddings without cloud calls; optional **CUDA** acceleration on NVIDIA GPUs
 - **Automatic people grouping** — similar faces cluster into persons you can browse and name
 - **Fast browsing** — virtualized photo grids and a lightbox for comfortable review of large libraries
 - **Scan queue** — FIFO jobs with progress, history, pause/cancel/resume, and safe recovery after restarts
@@ -89,10 +103,22 @@ To build from source or run in development mode, see [Development](#development)
 ```powershell
 cd backend
 uv sync
-.\scripts\dev-api.ps1
+cd ../
+pnpm dev:api
 ```
 
 API: http://127.0.0.1:28765/docs
+
+### 2. Install frontend packages (terminal 2)
+
+```powershell
+cd frontend
+pnpm install
+cd ../
+pnpm dev:api
+```
+
+When running `pnpm install` in `frontend/` it may prompt to allow `esbuild` build scripts — accept, or run `pnpm approve-builds` in `frontend/`.
 
 ### 3. Tauri desktop (terminal 2)
 
@@ -102,8 +128,6 @@ Start the API first, then from the **repo root** (not `frontend/`):
 pnpm install
 pnpm tauri:dev
 ```
-
-First `pnpm install` in `frontend/` may prompt to allow `esbuild` build scripts — accept, or run `pnpm approve-builds` in `frontend/`.
 
 In **debug** mode, Tauri does not spawn Python; it waits for the API from step 1. No Python `.exe` sidecar is needed for dev.
 
@@ -167,10 +191,8 @@ cd ..
 The release app bundles the FastAPI backend as a standalone `.exe` (users do not need Python installed).
 
 ```powershell
-cd backend
-.\scripts\build-api-cuda.ps1
-# or: .\scripts\build-api-cpu.ps1
-cd ..
+pnpm build:api:cuda
+# or: pnpm build:api:cpu
 ```
 
 This creates a PyInstaller **onedir** layout (CPU and CUDA builds share the same paths; last build wins):
@@ -198,18 +220,18 @@ The first build can take several minutes while Rust compiles dependencies.
 
 ### 7. Find the output
 
-Installers and bundles are written to:
+The Inno Setup installer is written to:
 
-`src-tauri/target/release/bundle/`
+`dist/installer/`
 
 Typical artifacts:
 
 | File | Description |
 |------|-------------|
-| `*.msi` | Windows installer (recommended for distribution) |
-| `*.exe` | NSIS-style setup (if generated for your target) |
+| `FaceGallery-*-x64-cpu-setup.exe` | CPU installer (if you ran `pnpm build:api:cpu`) |
+| `FaceGallery-*-x64-cuda-setup.exe` | CUDA installer (if you ran `pnpm build:api:cuda`) |
 
-Run the `.msi` on any Windows PC to install Face Gallery. The installed app does not require Python, Node, or Rust on the target machine.
+Run the setup `.exe` on any Windows PC to install Face Gallery. The installed app does not require Python, Node, or Rust on the target machine.
 
 ### 8. First run on an installed app
 
