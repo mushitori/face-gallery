@@ -1,9 +1,9 @@
 # Build Face Gallery Windows installer via Tauri (--no-bundle) + Inno Setup.
-# Uses whichever sidecar is currently in src-tauri/binaries/ (CPU or GPU).
+# Uses whichever sidecar is currently in src-tauri/binaries/ (CPU or CUDA).
 #
 # Usage (from repo root):
-#   powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1 -SkipAppBuild
+#   powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1 -SkipAppBuild
 #
 # Requires: Inno Setup 6 (ISCC.exe). Install: winget install JRSoftware.InnoSetup
 param(
@@ -47,13 +47,13 @@ function Get-AppVersion {
 function Get-SidecarVariant {
   $cuda = Get-ChildItem $SidecarInternal -Recurse -Filter "onnxruntime_providers_cuda.dll" -ErrorAction SilentlyContinue |
     Select-Object -First 1
-  if ($cuda) { return "gpu" }
+  if ($cuda) { return "cuda" }
   return "cpu"
 }
 
 # --- Preconditions ---
 if (-not (Test-Path $SidecarExe)) {
-  throw "Missing sidecar exe: $SidecarExe`nBuild one first: pnpm build:api:gpu  OR  pnpm build:api:cpu"
+  throw "Missing sidecar exe: $SidecarExe`nBuild one first: pnpm build:api:cuda  OR  pnpm build:api:cpu"
 }
 if (-not (Test-Path $SidecarInternal)) {
   throw "Missing sidecar _internal: $SidecarInternal`nRebuild the API sidecar (onedir)."
@@ -118,7 +118,7 @@ Write-Host ("Staged payload: {0:N1} MB" -f ($StageBytes / 1MB))
 
 # --- Compile Inno ---
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
-Write-Host "Compiling Inno Setup installer (this can take a while for GPU)..."
+Write-Host "Compiling Inno Setup installer (this can take a while for CUDA)..."
 & $Iscc `
   "/DMyAppVersion=$Version" `
   "/DMyAppVariant=$Variant" `

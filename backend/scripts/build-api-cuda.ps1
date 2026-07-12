@@ -2,7 +2,7 @@
 # Outputs a PyInstaller onedir layout shared with the CPU build:
 #   src-tauri/binaries/api-x86_64-pc-windows-msvc.exe
 #   src-tauri/binaries/_internal/
-# Running this replaces any previous CPU/GPU sidecar in that folder.
+# Running this replaces any previous CPU/CUDA sidecar in that folder.
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
 $RepoRoot = Split-Path $Root -Parent
@@ -30,7 +30,7 @@ if (-not (Test-Path $NvidiaRoot)) {
   throw "NVIDIA pip packages not found at $NvidiaRoot (uv sync onnxruntime-gpu[cuda,cudnn])"
 }
 
-# Critical DLLs that must exist in the venv before we can ship GPU acceleration.
+# Critical DLLs that must exist in the venv before we can ship CUDA acceleration.
 $RequiredDllPatterns = @(
   "cudnn\bin\cudnn64_9.dll",
   "cudnn\bin\cudnn_engines_tensor_ir64_9.dll",
@@ -43,7 +43,7 @@ $RequiredDllPatterns = @(
 foreach ($rel in $RequiredDllPatterns) {
   $path = Join-Path $NvidiaRoot $rel
   if (-not (Test-Path $path)) {
-    throw "Required GPU DLL missing: $path"
+    throw "Required CUDA DLL missing: $path"
   }
 }
 
@@ -105,7 +105,7 @@ if ($DllCount -lt 1) {
 
 $PyArgs += $Entry
 
-Write-Host "Running PyInstaller GPU onedir build (this can take several minutes; GPU libs are large)..."
+Write-Host "Running PyInstaller CUDA onedir build (this can take several minutes; CUDA libs are large)..."
 uv run pyinstaller @PyArgs
 
 $SourceDir = Join-Path $DistDir "api"
@@ -141,23 +141,23 @@ for r in required:
     if not hits:
         missing.append(r)
 if missing:
-    raise SystemExit("Missing required GPU libs in sidecar: " + ", ".join(missing))
-print("GPU library bundle verification passed")
+    raise SystemExit("Missing required CUDA libs in sidecar: " + ", ".join(missing))
+print("CUDA library bundle verification passed")
 '@
 
-$VerifyPath = Join-Path $BuildDir "verify_gpu_bundle.py"
+$VerifyPath = Join-Path $BuildDir "verify_cuda_bundle.py"
 New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
 Set-Content -Path $VerifyPath -Value $VerifyScript -Encoding UTF8
 uv run python $VerifyPath $SourceInternal
 if ($LASTEXITCODE -ne 0) {
-  throw "GPU bundle verification failed"
+  throw "CUDA bundle verification failed"
 }
 
 $TargetName = "api-x86_64-pc-windows-msvc.exe"
 $DestExe = Join-Path $OutDir $TargetName
 $DestInternal = Join-Path $OutDir "_internal"
 
-# Replace any previous CPU/GPU sidecar so only one variant is present for Tauri.
+# Replace any previous CPU/CUDA sidecar so only one variant is present for Tauri.
 if (Test-Path $DestExe) { Remove-Item $DestExe -Force }
 if (Test-Path $DestInternal) { Remove-Item $DestInternal -Recurse -Force }
 
@@ -167,9 +167,9 @@ Copy-Item $SourceInternal $DestInternal -Recurse -Force
 $ExeMb = [math]::Round((Get-Item $DestExe).Length / 1MB, 1)
 $InternalBytes = (Get-ChildItem $DestInternal -Recurse -File | Measure-Object Length -Sum).Sum
 $InternalMb = [math]::Round($InternalBytes / 1MB, 1)
-Write-Host "GPU sidecar installed (onedir):"
+Write-Host "CUDA sidecar installed (onedir):"
 Write-Host "  $DestExe ($ExeMb MB)"
 Write-Host "  $DestInternal ($InternalMb MB)"
 Write-Host ""
 Write-Host "Rebuild the installer from repo root: pnpm tauri:build"
-Write-Host "Smoke GPU path (optional): .\dist\api\api.exe --test-detect <image.jpg>"
+Write-Host "Smoke CUDA path (optional): .\dist\api\api.exe --test-detect <image.jpg>"

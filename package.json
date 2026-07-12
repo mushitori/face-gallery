@@ -1,7 +1,7 @@
 {
   "name": "face-gallery",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline desktop app to organize photos by person using local face recognition",
   "author": "mushitori",
   "license": "MIT",
@@ -22,15 +22,15 @@
     "vue"
   ],
   "scripts": {
-    "dev:api": "powershell -ExecutionPolicy Bypass -File backend/scripts/dev.ps1",
+    "dev:api": "powershell -ExecutionPolicy Bypass -File backend/scripts/dev-api.ps1",
     "dev:ui": "pnpm --dir frontend dev",
     "build:ui": "pnpm --dir frontend build",
     "tauri:dev": "pnpm exec tauri dev",
-    "tauri:build": "powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1",
+    "tauri:build": "powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1",
     "tauri:build:app": "pnpm exec tauri build --no-bundle",
-    "build:installer": "powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1",
-    "build:api:cpu": "powershell -ExecutionPolicy Bypass -File backend/scripts/build-sidecar-cpu.ps1",
-    "build:api:gpu": "powershell -ExecutionPolicy Bypass -File backend/scripts/build-sidecar.ps1"
+    "build:installer": "powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1",
+    "build:api:cpu": "powershell -ExecutionPolicy Bypass -File backend/scripts/build-api-cpu.ps1",
+    "build:api:cuda": "powershell -ExecutionPolicy Bypass -File backend/scripts/build-api-cuda.ps1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.2"

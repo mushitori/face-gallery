@@ -1,3 +1,4 @@
+# Start the FastAPI backend for local development (pnpm dev:api).
 Set-Location $PSScriptRoot\..
 
 if (-not $env:FACE_GALLERY_API_PORT) {

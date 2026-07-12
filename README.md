@@ -89,7 +89,7 @@ To build from source or run in development mode, see [Development](#development)
 ```powershell
 cd backend
 uv sync
-.\scripts\dev.ps1
+.\scripts\dev-api.ps1
 ```
 
 API: http://127.0.0.1:28765/docs
@@ -113,7 +113,7 @@ In **debug** mode, Tauri does not spawn Python; it waits for the API from step 1
 
 ```powershell
 $env:FACE_GALLERY_API_PORT = "28766"
-.\scripts\dev.ps1
+.\scripts\dev-api.ps1
 ```
 
 Update `frontend/.env` to match: `VITE_API_BASE=http://127.0.0.1:28766`
@@ -168,18 +168,19 @@ The release app bundles the FastAPI backend as a standalone `.exe` (users do not
 
 ```powershell
 cd backend
-.\scripts\build-sidecar.ps1
+.\scripts\build-api-cuda.ps1
+# or: .\scripts\build-api-cpu.ps1
 cd ..
 ```
 
-This creates a PyInstaller **onedir** layout (CPU and GPU builds share the same paths; last build wins):
+This creates a PyInstaller **onedir** layout (CPU and CUDA builds share the same paths; last build wins):
 
 ```text
 src-tauri/binaries/api-x86_64-pc-windows-msvc.exe
 src-tauri/binaries/_internal/
 ```
 
-Tauri bundles the exe via `externalBin` and `_internal` via `resources` in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json). Windows installers are built with **Inno Setup** (`pnpm tauri:build`) because the GPU sidecar exceeds MSI size limits.
+Tauri bundles the exe via `externalBin` and `_internal` via `resources` in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json). Windows installers are built with **Inno Setup** (`pnpm tauri:build`) because the CUDA sidecar exceeds MSI size limits.
 
 ### 6. Build the Windows installer
 
@@ -222,8 +223,8 @@ Run the `.msi` on any Windows PC to install Face Gallery. The installed app does
 |---------|------------|
 | `cargo` not found | Reopen terminal after `rustup` install |
 | Sidecar script fails | Run `uv sync` in `backend/`; ensure PyInstaller is available via dev deps |
-| `sidecar("api")` / health timeout in release | Rebuild sidecar with `backend\scripts\build-sidecar.ps1`, then `pnpm tauri:build`. The sidecar must be a **single-file** PyInstaller exe (not `--onedir` with only `api.exe` copied). |
-| App opens but shows "Not Responding" | Fixed in recent builds: sidecar startup no longer blocks the UI thread. Rebuild sidecar + installer. First launch may take 1–2 minutes while models load in the background. |
+| `sidecar("api")` / health timeout in release | Rebuild API with `pnpm build:api:cuda` or `pnpm build:api:cpu`, then `pnpm tauri:build`. Installer must include `api.exe` + `_internal/` (onedir). |
+| App opens but shows "Not Responding" | Fixed in recent builds: sidecar startup no longer blocks the UI thread. Rebuild API + installer. First launch may take 1–2 minutes while models load in the background. |
 | Old icon in release build | Run `cargo clean` in `src-tauri/`, then `pnpm tauri:build` again |
 | Build succeeds but scan fails on first run | Allow network once for model download, or pre-place models (see [Offline models](#offline-models)) |
 
@@ -231,7 +232,7 @@ Run the `.msi` on any Windows PC to install Face Gallery. The installed app does
 
 | | Development | Production build |
 |--|-------------|------------------|
-| Command | `pnpm tauri:dev` + `backend\scripts\dev.ps1` | `pnpm tauri:build` |
+| Command | `pnpm tauri:dev` + `pnpm dev:api` (or `backend\scripts\dev-api.ps1`) | `pnpm tauri:build` |
 | API | Separate Python process you start manually | Bundled `api.exe` sidecar auto-started |
 | Sidecar `.exe` in `binaries/` | Not required | **Required** before `tauri:build` |
 

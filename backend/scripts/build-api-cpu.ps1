@@ -1,8 +1,8 @@
-# Build FastAPI sidecar (CPU-oriented) from the same GPU venv.
+# Build FastAPI sidecar (CPU-oriented) from the same CUDA-capable venv.
 # Skips NVIDIA CUDA/cuDNN wheels and strips ORT CUDA/TensorRT provider DLLs.
 # Runtime falls back to CPUExecutionProvider when CUDA is unavailable.
 #
-# Outputs the same PyInstaller onedir layout as the GPU build (replaces it):
+# Outputs the same PyInstaller onedir layout as the CUDA build (replaces it):
 #   src-tauri/binaries/api-x86_64-pc-windows-msvc.exe
 #   src-tauri/binaries/_internal/
 $ErrorActionPreference = "Stop"
@@ -44,7 +44,7 @@ $RootPy = $Root.Replace('\', '/')
 
 # Spec filters GPU binaries that --collect-all onnxruntime would otherwise pull in
 # (especially onnxruntime_providers_cuda.dll ~325MB + its cublas/cudart deps).
-# onedir COLLECT: small api.exe + _internal/ — same Tauri layout as GPU build.
+# onedir COLLECT: small api.exe + _internal/ — same Tauri layout as CUDA build.
 $Spec = @"
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.building.build_main import Analysis
@@ -197,7 +197,7 @@ for r in forbidden:
         found.append(r)
 
 if found:
-    raise SystemExit("CPU sidecar unexpectedly contains GPU libs: " + ", ".join(found))
+    raise SystemExit("CPU sidecar unexpectedly contains CUDA libs: " + ", ".join(found))
 print("CPU bundle check passed (no NVIDIA / CUDA EP binaries)")
 '@
 
@@ -213,7 +213,7 @@ $TargetName = "api-x86_64-pc-windows-msvc.exe"
 $DestExe = Join-Path $OutDir $TargetName
 $DestInternal = Join-Path $OutDir "_internal"
 
-# Replace any previous CPU/GPU sidecar so only one variant is present for Tauri.
+# Replace any previous CPU/CUDA sidecar so only one variant is present for Tauri.
 if (Test-Path $DestExe) { Remove-Item $DestExe -Force }
 if (Test-Path $DestInternal) { Remove-Item $DestInternal -Recurse -Force }
 

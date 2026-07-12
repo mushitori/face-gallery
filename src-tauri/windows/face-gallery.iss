@@ -1,5 +1,5 @@
-; Face Gallery — Inno Setup installer (CPU or GPU sidecar).
-; Payload is staged by scripts/build-installer.ps1 into windows/stage/
+; Face Gallery — Inno Setup installer (CPU or CUDA sidecar).
+; Payload is staged by scripts/build-windows-installer.ps1 into windows/stage/
 ;
 ; Do not compile this .iss directly unless stage/ is already populated.
 
@@ -8,7 +8,7 @@
   #define MyAppVersion "0.1.0"
 #endif
 #ifndef MyAppVariant
-  #define MyAppVariant "gpu"
+  #define MyAppVariant "cuda"
 #endif
 #define MyAppPublisher "facegallery"
 #define MyAppExeName "face-gallery.exe"

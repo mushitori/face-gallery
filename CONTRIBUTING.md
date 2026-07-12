@@ -14,7 +14,7 @@ Thanks for your interest in Face Gallery. This project is open source under the 
 # Terminal 1 — API
 cd backend
 uv sync
-.\scripts\dev.ps1
+.\scripts\dev-api.ps1
 
 # Terminal 2 — desktop shell 
 pnpm install          # from repo root

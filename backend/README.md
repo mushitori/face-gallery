@@ -94,7 +94,7 @@ If `CUDAExecutionProvider` is missing, you likely installed a CPU-only `onnxrunt
 ### 5. Start the API
 
 ```powershell
-.\scripts\dev.ps1
+.\scripts\dev-api.ps1
 ```
 
 Or from the repo root:
@@ -134,11 +134,11 @@ INFO ... Face analysis ready using CPUExecutionProvider ...
 
 ---
 
-## Sidecar / installer (GPU bundled)
+## Sidecar / installer (CUDA bundled)
 
 ```powershell
 cd backend
-.\scripts\build-sidecar.ps1
+.\scripts\build-api-cuda.ps1
 ```
 
 Then from repo root: `pnpm tauri:build`.
@@ -148,7 +148,7 @@ The script:
 1. Checks required CUDA/cuDNN DLLs exist in `.venv` (including `cudnn_engines_tensor_ir64_9.dll`)
 2. Bundles every `nvidia/*/bin` file into a PyInstaller **onedir** (`api.exe` + `_internal/`, layout preserved)
 3. Collects `onnxruntime` (includes `onnxruntime_providers_cuda.dll`)
-4. Uses `--noupx` so GPU DLLs are not broken by compression
+4. Uses `--noupx` so CUDA DLLs are not broken by compression
 5. Verifies `_internal` contains CUDA + cuDNN engine libs before installing into `src-tauri/binaries/`
 
 Runtime still uses in-process PATH only — installers do not modify the user’s system environment.
