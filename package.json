@@ -26,7 +26,9 @@
     "dev:ui": "pnpm --dir frontend dev",
     "build:ui": "pnpm --dir frontend build",
     "tauri:dev": "pnpm exec tauri dev",
-    "tauri:build": "pnpm exec tauri build"
+    "tauri:build": "pnpm exec tauri build",
+    "build:api:cpu": "powershell -ExecutionPolicy Bypass -File backend/scripts/build-sidecar-cpu.ps1",
+    "build:api:gpu": "powershell -ExecutionPolicy Bypass -File backend/scripts/build-sidecar.ps1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.2"

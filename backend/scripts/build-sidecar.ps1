@@ -101,7 +101,7 @@ if ($DllCount -lt 1) {
 
 $PyArgs += $Entry
 
-Write-Host "Running PyInstaller (this can take several minutes; GPU libs are large)..."
+Write-Host "Running PyInstaller GPU build (this can take several minutes; GPU libs are large)..."
 uv run pyinstaller @PyArgs
 
 $TargetName = "api-x86_64-pc-windows-msvc.exe"
@@ -164,4 +164,4 @@ $SizeMb = [math]::Round((Get-Item $SourceExe).Length / 1MB, 1)
 Write-Host "Sidecar built: $(Join-Path $OutDir $TargetName) ($SizeMb MB)"
 Write-Host ""
 Write-Host "Rebuild the installer from repo root: pnpm tauri:build"
-Write-Host "Smoke GPU path (optional): .\\dist\\api.exe --test-detect <image.jpg>"
+Write-Host "Smoke GPU path (optional): .\dist\api.exe --test-detect <image.jpg>"
