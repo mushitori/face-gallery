@@ -4,9 +4,13 @@ from pathlib import Path
 
 from sqlalchemy import text
 
+from face_gallery.config import get_settings
 from face_gallery.db.connection import get_engine, get_session
 from face_gallery.db.retry import run_with_retry
-from face_gallery.services.clusterer import cluster_library_faces
+from face_gallery.services.clusterer import (
+    cluster_library_faces,
+    cluster_library_faces_incremental,
+)
 from face_gallery.services.indexer import JobPaused, index_library
 from face_gallery.ml.insightface_app import warmup
 
@@ -102,10 +106,15 @@ def _run_scan(job_id: int, library_id: int, root_path: str, *, force: bool = Fal
         finally:
             session.close()
 
-        _update_job(job_id, "clustering", 0.9, "Clustering faces…")
+        settings = get_settings()
+        mode = settings.cluster_mode
+        _update_job(job_id, "clustering", 0.9, f"Clustering faces ({mode})…")
         session = get_session()
         try:
-            n = cluster_library_faces(session, library_id)
+            if mode == "full":
+                n = cluster_library_faces(session, library_id)
+            else:
+                n = cluster_library_faces_incremental(session, library_id)
             face_total = session.execute(
                 text(
                     """

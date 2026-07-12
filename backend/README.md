@@ -186,6 +186,23 @@ uv run pytest -q
 
 ---
 
+## Clustering mode
+
+After indexing, faces are grouped into people. Control the strategy with:
+
+| Setting | Env | Default | Behavior |
+|---------|-----|---------|----------|
+| `cluster_mode` | `FACE_GALLERY_CLUSTER_MODE` | `incremental` | Assign only new (`person_id IS NULL`) faces; keep existing links and names |
+| | | `full` | Full-library DBSCAN + rematch (slower; useful to A/B or repair) |
+
+```powershell
+$env:FACE_GALLERY_CLUSTER_MODE = "full"   # then restart the API
+```
+
+Scan `force=true` only re-runs detection on every image; it does **not** change clustering mode.
+
+---
+
 ## Common problems
 
 | Symptom | Cause | Fix |
