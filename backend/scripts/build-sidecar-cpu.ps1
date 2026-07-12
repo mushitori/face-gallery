@@ -1,6 +1,10 @@
 # Build FastAPI sidecar (CPU-oriented) from the same GPU venv.
 # Skips NVIDIA CUDA/cuDNN wheels and strips ORT CUDA/TensorRT provider DLLs.
 # Runtime falls back to CPUExecutionProvider when CUDA is unavailable.
+#
+# Outputs the same PyInstaller onedir layout as the GPU build (replaces it):
+#   src-tauri/binaries/api-x86_64-pc-windows-msvc.exe
+#   src-tauri/binaries/_internal/
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
 $RepoRoot = Split-Path $Root -Parent
@@ -40,10 +44,11 @@ $RootPy = $Root.Replace('\', '/')
 
 # Spec filters GPU binaries that --collect-all onnxruntime would otherwise pull in
 # (especially onnxruntime_providers_cuda.dll ~325MB + its cublas/cudart deps).
+# onedir COLLECT: small api.exe + _internal/ — same Tauri layout as GPU build.
 $Spec = @"
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.building.build_main import Analysis
-from PyInstaller.building.api import PYZ, EXE
+from PyInstaller.building.api import PYZ, EXE, COLLECT
 from PyInstaller.utils.hooks import collect_all
 
 datas = [
@@ -128,10 +133,9 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
-    name='api-cpu',
+    exclude_binaries=True,
+    name='api',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -145,23 +149,35 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
 )
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    name='api',
+)
 "@
 
 Set-Content -Path $SpecPath -Value $Spec -Encoding UTF8
 
-Write-Host "Running PyInstaller CPU build..."
+Write-Host "Running PyInstaller CPU onedir build..."
 uv run pyinstaller --noconfirm --clean --distpath $DistDir --workpath $BuildDir $SpecPath
 
-$SourceExe = Join-Path $DistDir "api-cpu.exe"
+$SourceDir = Join-Path $DistDir "api"
+$SourceExe = Join-Path $SourceDir "api.exe"
+$SourceInternal = Join-Path $SourceDir "_internal"
 if (-not (Test-Path $SourceExe)) {
   throw "PyInstaller output not found: $SourceExe"
+}
+if (-not (Test-Path $SourceInternal)) {
+  throw "PyInstaller _internal not found: $SourceInternal"
 }
 
 $VerifyScript = @'
 import sys
 from pathlib import Path
 
-exe = Path(sys.argv[1])
+root = Path(sys.argv[1])
 forbidden = [
     "cudnn64_9.dll",
     "cudnn_engines_tensor_ir64_9.dll",
@@ -171,27 +187,8 @@ forbidden = [
     "onnxruntime_providers_cuda.dll",
     "onnxruntime_providers_tensorrt.dll",
 ]
-try:
-    from PyInstaller.archive.readers import CArchiveReader
-except ImportError:
-    from PyInstaller.loader.pyimod01_archive import ZlibArchiveReader as CArchiveReader  # type: ignore
-
-reader = CArchiveReader(str(exe))
-toc = getattr(reader, "toc", None) or getattr(reader, "_toc", None)
-if toc is None:
-    raise SystemExit("Could not read PyInstaller archive TOC")
-
-names = []
-if isinstance(toc, dict):
-    names = [str(k).replace("\\", "/").lower() for k in toc.keys()]
-else:
-    for entry in toc:
-        if isinstance(entry, (tuple, list)) and entry:
-            names.append(str(entry[0]).replace("\\", "/").lower())
-        else:
-            names.append(str(entry).replace("\\", "/").lower())
-
-print(f"Archive entries: {len(names)}")
+names = [p.name.lower() for p in root.rglob("*") if p.is_file()]
+print(f"Bundle files: {len(names)}")
 found = []
 for r in forbidden:
     hits = [n for n in names if r.lower() in n]
@@ -207,21 +204,28 @@ print("CPU bundle check passed (no NVIDIA / CUDA EP binaries)")
 $VerifyPath = Join-Path $BuildDir "verify_cpu_bundle.py"
 New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
 Set-Content -Path $VerifyPath -Value $VerifyScript -Encoding UTF8
-uv run python $VerifyPath $SourceExe
+uv run python $VerifyPath $SourceInternal
 if ($LASTEXITCODE -ne 0) {
   throw "CPU bundle verification failed"
 }
 
 $TargetName = "api-x86_64-pc-windows-msvc.exe"
-Copy-Item $SourceExe (Join-Path $OutDir $TargetName) -Force
-$SizeMb = [math]::Round((Get-Item $SourceExe).Length / 1MB, 1)
-$GpuExe = Join-Path $DistDir "api.exe"
-$GpuNote = ""
-if (Test-Path $GpuExe) {
-  $GpuMb = [math]::Round((Get-Item $GpuExe).Length / 1MB, 1)
-  $GpuNote = " (GPU api.exe for comparison: $GpuMb MB)"
-}
-Write-Host "CPU sidecar built: $(Join-Path $OutDir $TargetName) ($SizeMb MB)"
+$DestExe = Join-Path $OutDir $TargetName
+$DestInternal = Join-Path $OutDir "_internal"
+
+# Replace any previous CPU/GPU sidecar so only one variant is present for Tauri.
+if (Test-Path $DestExe) { Remove-Item $DestExe -Force }
+if (Test-Path $DestInternal) { Remove-Item $DestInternal -Recurse -Force }
+
+Copy-Item $SourceExe $DestExe -Force
+Copy-Item $SourceInternal $DestInternal -Recurse -Force
+
+$ExeMb = [math]::Round((Get-Item $DestExe).Length / 1MB, 1)
+$InternalBytes = (Get-ChildItem $DestInternal -Recurse -File | Measure-Object Length -Sum).Sum
+$InternalMb = [math]::Round($InternalBytes / 1MB, 1)
+Write-Host "CPU sidecar installed (onedir):"
+Write-Host "  $DestExe ($ExeMb MB)"
+Write-Host "  $DestInternal ($InternalMb MB)"
 Write-Host ""
 Write-Host "Rebuild the installer from repo root: pnpm tauri:build"
-Write-Host "Smoke CPU path (optional): .\dist\api-cpu.exe --test-detect <image.jpg>"
+Write-Host "Smoke CPU path (optional): .\dist\api\api.exe --test-detect <image.jpg>"

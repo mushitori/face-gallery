@@ -40,6 +40,58 @@ fn spawn_health_wait() {
     });
 }
 
+/// PyInstaller onedir expects `_internal` beside the sidecar exe.
+/// Tauri places `externalBin` next to the app exe, but resources under
+/// `$RESOURCE` (often `resources/`). Link them when needed.
+fn ensure_onedir_internal(app: &AppHandle) -> Result<(), String> {
+    let exe_path = std::env::current_exe().map_err(|e| e.to_string())?;
+    let app_dir = exe_path
+        .parent()
+        .ok_or_else(|| "cannot resolve application directory".to_string())?;
+    let dest = app_dir.join("_internal");
+    if dest.exists() {
+        return Ok(());
+    }
+
+    let resource_dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let candidates = [
+        resource_dir.join("_internal"),
+        resource_dir.join("binaries").join("_internal"),
+        app_dir.join("resources").join("_internal"),
+    ];
+    let src = candidates.iter().find(|p| p.is_dir()).ok_or_else(|| {
+        format!(
+            "sidecar _internal not found (resource_dir={}, app_dir={})",
+            resource_dir.display(),
+            app_dir.display()
+        )
+    })?;
+
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&dest)
+            .arg(src)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!(
+                "failed to create junction {} -> {}",
+                dest.display(),
+                src.display()
+            ));
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        std::os::unix::fs::symlink(src, &dest).map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
 /// In dev, expect Python API started manually (`npm run dev:api`).
 /// In release, spawn PyInstaller sidecar.
 pub fn start_sidecar_if_needed(app: &AppHandle) -> Result<(), String> {
@@ -47,6 +99,8 @@ pub fn start_sidecar_if_needed(app: &AppHandle) -> Result<(), String> {
         spawn_health_wait();
         return Ok(());
     }
+
+    ensure_onedir_internal(app)?;
 
     let shell = app.shell();
     let sidecar = shell

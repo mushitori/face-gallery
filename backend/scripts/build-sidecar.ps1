@@ -1,4 +1,8 @@
 # Build FastAPI sidecar for Tauri (Windows x64) with CUDA 12 + cuDNN 9 bundled.
+# Outputs a PyInstaller onedir layout shared with the CPU build:
+#   src-tauri/binaries/api-x86_64-pc-windows-msvc.exe
+#   src-tauri/binaries/_internal/
+# Running this replaces any previous CPU/GPU sidecar in that folder.
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
 $RepoRoot = Split-Path $Root -Parent
@@ -51,10 +55,10 @@ if (-not $OrtCuda) {
 # Explicitly bundle every nvidia/*/bin DLL so PyInstaller keeps nvidia/<pkg>/bin layout
 # (required by face_gallery.ml.nvidia_dll_path at runtime). Namespace --collect-all nvidia
 # alone is unreliable for these wheels.
+# onedir (default): small api.exe + _internal/ — required for MSI (<2GiB per file).
 $PyArgs = @(
   "--noconfirm",
   "--clean",
-  "--onefile",
   "--noupx",
   "--name", "api",
   "--distpath", $DistDir,
@@ -101,21 +105,25 @@ if ($DllCount -lt 1) {
 
 $PyArgs += $Entry
 
-Write-Host "Running PyInstaller GPU build (this can take several minutes; GPU libs are large)..."
+Write-Host "Running PyInstaller GPU onedir build (this can take several minutes; GPU libs are large)..."
 uv run pyinstaller @PyArgs
 
-$TargetName = "api-x86_64-pc-windows-msvc.exe"
-$SourceExe = Join-Path $DistDir "api.exe"
+$SourceDir = Join-Path $DistDir "api"
+$SourceExe = Join-Path $SourceDir "api.exe"
+$SourceInternal = Join-Path $SourceDir "_internal"
 if (-not (Test-Path $SourceExe)) {
   throw "PyInstaller output not found: $SourceExe"
 }
+if (-not (Test-Path $SourceInternal)) {
+  throw "PyInstaller _internal not found: $SourceInternal"
+}
 
-# Verify the onefile archive contains CUDA/cuDNN engine libs.
+# Verify onedir tree contains CUDA/cuDNN engine libs.
 $VerifyScript = @'
 import sys
 from pathlib import Path
 
-exe = Path(sys.argv[1])
+root = Path(sys.argv[1])
 required = [
     "cudnn_engines_tensor_ir64_9.dll",
     "cudnn64_9.dll",
@@ -124,31 +132,14 @@ required = [
     "cudart64_12.dll",
     "onnxruntime_providers_cuda.dll",
 ]
-try:
-    from PyInstaller.archive.readers import CArchiveReader
-except ImportError:
-    from PyInstaller.loader.pyimod01_archive import ZlibArchiveReader as CArchiveReader  # type: ignore
-
-reader = CArchiveReader(str(exe))
-toc = getattr(reader, "toc", None) or getattr(reader, "_toc", None)
-if toc is None:
-    raise SystemExit("Could not read PyInstaller archive TOC")
-
-names = []
-if isinstance(toc, dict):
-    names = [str(k).replace("\\", "/").lower() for k in toc.keys()]
-else:
-    for entry in toc:
-        if isinstance(entry, (tuple, list)) and entry:
-            names.append(str(entry[0]).replace("\\", "/").lower())
-        else:
-            names.append(str(entry).replace("\\", "/").lower())
-
-missing = [r for r in required if not any(r.lower() in n for n in names)]
-print(f"Archive entries: {len(names)}")
+names = [p.name.lower() for p in root.rglob("*") if p.is_file()]
+print(f"Bundle files: {len(names)}")
+missing = []
 for r in required:
     hits = [n for n in names if r.lower() in n]
     print(("OK  " if hits else "MISS") + f" {r}" + (f" -> {hits[0]}" if hits else ""))
+    if not hits:
+        missing.append(r)
 if missing:
     raise SystemExit("Missing required GPU libs in sidecar: " + ", ".join(missing))
 print("GPU library bundle verification passed")
@@ -157,11 +148,28 @@ print("GPU library bundle verification passed")
 $VerifyPath = Join-Path $BuildDir "verify_gpu_bundle.py"
 New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
 Set-Content -Path $VerifyPath -Value $VerifyScript -Encoding UTF8
-uv run python $VerifyPath $SourceExe
+uv run python $VerifyPath $SourceInternal
+if ($LASTEXITCODE -ne 0) {
+  throw "GPU bundle verification failed"
+}
 
-Copy-Item $SourceExe (Join-Path $OutDir $TargetName) -Force
-$SizeMb = [math]::Round((Get-Item $SourceExe).Length / 1MB, 1)
-Write-Host "Sidecar built: $(Join-Path $OutDir $TargetName) ($SizeMb MB)"
+$TargetName = "api-x86_64-pc-windows-msvc.exe"
+$DestExe = Join-Path $OutDir $TargetName
+$DestInternal = Join-Path $OutDir "_internal"
+
+# Replace any previous CPU/GPU sidecar so only one variant is present for Tauri.
+if (Test-Path $DestExe) { Remove-Item $DestExe -Force }
+if (Test-Path $DestInternal) { Remove-Item $DestInternal -Recurse -Force }
+
+Copy-Item $SourceExe $DestExe -Force
+Copy-Item $SourceInternal $DestInternal -Recurse -Force
+
+$ExeMb = [math]::Round((Get-Item $DestExe).Length / 1MB, 1)
+$InternalBytes = (Get-ChildItem $DestInternal -Recurse -File | Measure-Object Length -Sum).Sum
+$InternalMb = [math]::Round($InternalBytes / 1MB, 1)
+Write-Host "GPU sidecar installed (onedir):"
+Write-Host "  $DestExe ($ExeMb MB)"
+Write-Host "  $DestInternal ($InternalMb MB)"
 Write-Host ""
 Write-Host "Rebuild the installer from repo root: pnpm tauri:build"
-Write-Host "Smoke GPU path (optional): .\dist\api.exe --test-detect <image.jpg>"
+Write-Host "Smoke GPU path (optional): .\dist\api\api.exe --test-detect <image.jpg>"

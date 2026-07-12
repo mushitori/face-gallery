@@ -146,19 +146,19 @@ Then from repo root: `pnpm tauri:build`.
 The script:
 
 1. Checks required CUDA/cuDNN DLLs exist in `.venv` (including `cudnn_engines_tensor_ir64_9.dll`)
-2. Bundles every `nvidia/*/bin` file into the onefile exe (layout preserved)
+2. Bundles every `nvidia/*/bin` file into a PyInstaller **onedir** (`api.exe` + `_internal/`, layout preserved)
 3. Collects `onnxruntime` (includes `onnxruntime_providers_cuda.dll`)
 4. Uses `--noupx` so GPU DLLs are not broken by compression
-5. Verifies the archive TOC contains CUDA + cuDNN engine libs before copying to `src-tauri/binaries/`
+5. Verifies `_internal` contains CUDA + cuDNN engine libs before installing into `src-tauri/binaries/`
 
 Runtime still uses in-process PATH only — installers do not modify the user’s system environment.
 
-Expect a **much larger** sidecar than a CPU-only build (often well over 500 MB).
+Expect a **much larger** `_internal` tree than a CPU-only build (often ~2+ GB total). Onedir keeps each file under the MSI 2 GiB limit.
 
 Optional smoke test after build:
 
 ```powershell
-.\dist\api.exe --test-detect path\to\photo.jpg
+.\dist\api\api.exe --test-detect path\to\photo.jpg
 ```
 
 Look for `CUDAExecutionProvider` / no `cudnn_engines_tensor_ir64_9.dll` errors.

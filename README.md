@@ -172,11 +172,14 @@ cd backend
 cd ..
 ```
 
-This creates:
+This creates a PyInstaller **onedir** layout (CPU and GPU builds share the same paths; last build wins):
 
-`src-tauri/binaries/api-x86_64-pc-windows-msvc.exe`
+```text
+src-tauri/binaries/api-x86_64-pc-windows-msvc.exe
+src-tauri/binaries/_internal/
+```
 
-The repo already configures Tauri to bundle it via `"externalBin": ["binaries/api"]` in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json). You do **not** need to edit that file unless you change the sidecar name or path.
+Tauri bundles the exe via `externalBin` and `_internal` via `resources` in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json). Windows installers are built with **Inno Setup** (`pnpm tauri:build`) because the GPU sidecar exceeds MSI size limits.
 
 ### 6. Build the Windows installer
 
