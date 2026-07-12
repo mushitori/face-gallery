@@ -7,6 +7,7 @@ defineProps<{
 
 const emit = defineEmits<{
   scanNew: []
+  forceRescan: []
   browsePeople: []
   viewScans: []
 }>()
@@ -16,14 +17,22 @@ const emit = defineEmits<{
   <div class="bar">
     <button
       type="button"
-      class="btn-outline-gradient"
+      class="btn"
       :disabled="disabled || scanBusy"
       @click="emit('scanNew')"
     >
-      Rescan Selected
+      Scan for new photos
     </button>
     <button type="button" class="btn" :disabled="disabled" @click="emit('browsePeople')">
       Browse people
+    </button>
+    <button
+      type="button"
+      class="btn btn-danger"
+      :disabled="disabled || scanBusy"
+      @click="emit('forceRescan')"
+    >
+      Force full rescan
     </button>
     <button
       v-if="showViewScans"
@@ -47,5 +56,16 @@ const emit = defineEmits<{
   border-top: 1px solid var(--glass-border);
   background: rgba(0, 0, 0, 0.15);
   border-radius: 0 0 18px 18px;
+}
+
+.btn-danger {
+  border-color: rgba(240, 113, 120, 0.45);
+  color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: rgba(240, 113, 120, 0.75);
+  background: rgba(240, 113, 120, 0.14);
+  color: #f8a0a5;
 }
 </style>

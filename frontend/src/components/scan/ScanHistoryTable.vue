@@ -72,11 +72,12 @@ const emit = defineEmits<{
               <button
                 v-if="job.status === 'cancelled' || job.status === 'failed'"
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-sm btn-force-retry"
                 :disabled="disabled"
+                title="Requeues this job as a force full rescan"
                 @click="emit('retry', job.id)"
               >
-                Start scan again
+                Force full rescan
               </button>
             </td>
           </tr>
@@ -142,6 +143,15 @@ tbody tr:hover {
 .btn-sm {
   padding: 0.35rem 0.75rem;
   font-size: 0.78rem;
+}
+.btn-force-retry {
+  border-color: rgba(251, 146, 60, 0.35);
+  color: #fdba74;
+}
+.btn-force-retry:hover:not(:disabled) {
+  border-color: rgba(251, 146, 60, 0.65);
+  background: rgba(251, 146, 60, 0.12);
+  color: #fed7aa;
 }
 .num {
   color: var(--text);

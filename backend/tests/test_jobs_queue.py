@@ -182,12 +182,13 @@ def test_retry_cancelled_job(_mock_start, _mock_stop, test_db):
         engine = get_engine()
         with engine.begin() as conn:
             row = conn.execute(
-                text("SELECT status, progress, message FROM jobs WHERE id = :id"),
+                text("SELECT status, progress, message, force FROM jobs WHERE id = :id"),
                 {"id": cancelled_id},
             ).fetchone()
         assert row[0] == "queued"
         assert row[1] == 0
         assert row[2] == "Queued"
+        assert row[3] == 1
 
 
 @patch("face_gallery.main.stop_queue_worker")
@@ -203,12 +204,13 @@ def test_retry_failed_job(_mock_start, _mock_stop, test_db):
         engine = get_engine()
         with engine.begin() as conn:
             row = conn.execute(
-                text("SELECT status, progress, message FROM jobs WHERE id = :id"),
+                text("SELECT status, progress, message, force FROM jobs WHERE id = :id"),
                 {"id": failed_id},
             ).fetchone()
         assert row[0] == "queued"
         assert row[1] == 0
         assert row[2] == "Queued"
+        assert row[3] == 1
 
 
 @patch("face_gallery.main.stop_queue_worker")

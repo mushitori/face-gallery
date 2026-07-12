@@ -234,6 +234,7 @@ def retry_job(job_id: int, db: Session = Depends(get_db)) -> Response:
         SET status = 'queued',
             progress = 0,
             message = 'Queued',
+            force = 1,
             pause_requested = 0,
             updated_at = datetime('now')
         WHERE id = :id AND status IN ('cancelled', 'failed')

@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # Bounded prep/infer queues for I/O↔GPU overlap during indexing
     scan_pipeline_queue_size: int = 2
     # Clustering strategy: incremental (new faces only) or full (library-wide DBSCAN)
-    cluster_mode: Literal["incremental", "full"] = "full"
+    cluster_mode: Literal["incremental", "full"] = "incremental"
     dbscan_eps: float = 0.45
     # 1 = keep every face as at least its own person (no one-off faces dropped as noise)
     dbscan_min_samples: int = 1

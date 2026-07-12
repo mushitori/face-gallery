@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import AppShell from '../components/layout/AppShell.vue'
 import AddLibraryCard from '../components/library/AddLibraryCard.vue'
+import ForceRescanDialog from '../components/library/ForceRescanDialog.vue'
 import LibraryActionBar from '../components/library/LibraryActionBar.vue'
 import LibraryGrid from '../components/library/LibraryGrid.vue'
 import { useApiHealth } from '../composables/useApi'
@@ -16,6 +17,7 @@ const scan = useScanStore()
 const jobs = useJobsStore()
 const router = useRouter()
 const { online } = useApiHealth()
+const forceDialogOpen = shallowRef(false)
 
 const selectedLib = computed(() => library.selected())
 const actionsDisabled = computed(
@@ -53,6 +55,16 @@ async function scanSelected(force = false) {
   } catch {
     /* lastError set in store */
   }
+}
+
+function openForceDialog() {
+  if (actionsDisabled.value || scanBusy.value) return
+  forceDialogOpen.value = true
+}
+
+async function confirmForceRescan() {
+  forceDialogOpen.value = false
+  await scanSelected(true)
 }
 
 function onLibrarySelect(id: number) {
@@ -102,7 +114,8 @@ function viewScans() {
           :disabled="actionsDisabled"
           :scan-busy="scanBusy"
           :show-view-scans="showViewScans"
-          @scan-new="scanSelected(true)"
+          @scan-new="scanSelected(false)"
+          @force-rescan="openForceDialog"
           @browse-people="openPersons"
           @view-scans="viewScans"
         />
@@ -112,6 +125,12 @@ function viewScans() {
         <p class="empty-libs">Add a photo library to get started.</p>
       </section>
     </div>
+
+    <ForceRescanDialog
+      :open="forceDialogOpen"
+      @close="forceDialogOpen = false"
+      @confirm="confirmForceRescan"
+    />
   </AppShell>
 </template>
 
